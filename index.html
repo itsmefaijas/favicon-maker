@@ -28,13 +28,20 @@
     <label class="field"><span><input id="bold" type="checkbox" checked> Bold</span></label>
   </div>
   <div class="row">
+    <label class="field"><span><input id="useGrad" type="checkbox"> Gradient</span></label><label class="field">Gradient end<input id="bg2" type="color" value="#1e9fe6"></label>
+    <label class="field"><span><input id="useRing" type="checkbox"> Ring</span></label><label class="field">Ring colour<input id="ring" type="color" value="#74d3f4"></label>
+    <label class="field"><span><input id="useDark" type="checkbox"> Other colours in dark mode (SVG)</span></label><label class="field">Dark background<input id="darkBg" type="color" value="#ffffff"></label><label class="field">Dark text<input id="darkFg" type="color" value="#0b1f33"></label>
+  </div>
+  <div class="row palettes" id="palettes" aria-label="Colour sets"></div>
+  <div class="row">
     <label class="field">Site name (for the manifest)<input id="name" value="Sample Garage"></label>
     <label class="field">Short name<input id="short" value="Garage"></label>
   </div>
 </section>
 <section class="card">
-  <div class="tab"><canvas id="tabIcon" width="16" height="16"></canvas><span id="tabName">Sample Garage</span></div>
+  <div class="tabs2"><div class="tab"><canvas id="tabIcon" width="16" height="16"></canvas><span id="tabName">Sample Garage</span></div><div class="tab dark"><canvas id="tabIcon2" width="16" height="16"></canvas><span id="tabName2">Sample Garage</span></div></div>
   <div class="icons" id="icons"></div>
+  <div class="row"><figure class="mask"><canvas id="maskable" width="512" height="512" aria-label="Maskable icon"></canvas><figcaption>Maskable 512 (Android crops it to a circle, shown dashed)</figcaption></figure></div>
   <div class="row"><button class="primary" id="zip" type="button">Download all (ZIP)</button><button id="ico" type="button">favicon.ico only</button><span class="note" id="status"></span></div>
 </section>
 <section class="card"><h2>Add to your &lt;head&gt;</h2><pre id="html"></pre><button id="copy" type="button">Copy tags</button><p class="note">Put the files in your site's root folder.</p></section>

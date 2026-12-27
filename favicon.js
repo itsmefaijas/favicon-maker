@@ -30,29 +30,44 @@
     return concat(locals.concat([cd, end]));
   }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-  /** o: {text, bg, fg, shape:'square'|'rounded'|'circle', bold, scale(0.3-1)} */
+  /** o: {text, bg, bg2 (gradient end, optional), fg, shape:'square'|'rounded'|'circle', bold, scale(0.3-1), ring (colour, optional), darkBg, darkFg} */
   function svg(o) {
-    var r = o.shape === 'circle' ? 50 : o.shape === 'rounded' ? 22 : 0, fs = Math.round(62 * (o.scale || 1)), bg = o.bg === 'transparent' ? '' : '<rect width="100" height="100" rx="' + r + '" fill="' + esc(o.bg || '#0b1f33') + '"/>';
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' + bg + '<text x="50" y="50" dy=".35em" text-anchor="middle" font-family="system-ui,Segoe UI,Roboto,Noto Sans,Arial,sans-serif" font-size="' + fs + '" font-weight="' + (o.bold === false ? 400 : 700) + '" fill="' + esc(o.fg || '#fff') + '">' + esc(o.text || '') + '</text></svg>';
+    var r = o.shape === 'circle' ? 50 : o.shape === 'rounded' ? 22 : 0, fs = Math.round(62 * (o.scale || 1)), defs = '', fill = esc(o.bg || '#0b1f33'), style = '';
+    if (o.bg2 && o.bg !== 'transparent') { defs = '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + esc(o.bg) + '"/><stop offset="1" stop-color="' + esc(o.bg2) + '"/></linearGradient></defs>'; fill = 'url(#g)'; }
+    var bg = o.bg === 'transparent' ? '' : '<rect class="b" width="100" height="100" rx="' + r + '" fill="' + fill + '"/>';
+    var ring = o.ring ? '<rect width="94" height="94" x="3" y="3" rx="' + Math.max(0, r - 3) + '" fill="none" stroke="' + esc(o.ring) + '" stroke-width="6"/>' : '';
+    if (o.darkFg || o.darkBg) style = '<style>@media (prefers-color-scheme: dark){' + (o.darkBg && o.bg !== 'transparent' ? '.b{fill:' + esc(o.darkBg) + '}' : '') + (o.darkFg ? '.t{fill:' + esc(o.darkFg) + '}' : '') + '}</style>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' + style + defs + bg + ring + '<text class="t" x="50" y="50" dy=".35em" text-anchor="middle" font-family="system-ui,Segoe UI,Roboto,Noto Sans,Arial,sans-serif" font-size="' + fs + '" font-weight="' + (o.bold === false ? 400 : 700) + '" fill="' + esc(o.fg || '#fff') + '">' + esc(o.text || '') + '</text></svg>';
   }
-  function manifest(name, short, theme, bg) {
-    return JSON.stringify({ name: name || 'My site', short_name: short || name || 'Site', icons: [{ src: '/android-chrome-192x192.png', sizes: '192x192', type: 'image/png' }, { src: '/android-chrome-512x512.png', sizes: '512x512', type: 'image/png' }], theme_color: theme, background_color: bg, display: 'standalone' }, null, 2);
+  function manifest(name, short, theme, bg, maskable) {
+    var icons = [{ src: '/android-chrome-192x192.png', sizes: '192x192', type: 'image/png' }, { src: '/android-chrome-512x512.png', sizes: '512x512', type: 'image/png' }];
+    if (maskable) icons.push({ src: '/maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' });
+    return JSON.stringify({ name: name || 'My site', short_name: short || name || 'Site', icons: icons, theme_color: theme, background_color: bg, display: 'standalone', start_url: '/' }, null, 2);
   }
   function html(hasSvg, theme) {
     return [hasSvg ? '<link rel="icon" href="/favicon.svg" type="image/svg+xml">' : null, '<link rel="icon" href="/favicon.ico" sizes="48x48">', '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">', '<link rel="apple-touch-icon" href="/apple-touch-icon.png">', '<link rel="manifest" href="/site.webmanifest">', '<meta name="theme-color" content="' + esc(theme) + '">'].filter(Boolean).join('\n');
   }
-  function fileName(size) { return size === 180 ? 'apple-touch-icon.png' : size >= 192 ? 'android-chrome-' + size + 'x' + size + '.png' : 'favicon-' + size + 'x' + size + '.png'; }
+  function fileName(size, kind) { if (kind === 'maskable') return 'maskable-' + size + 'x' + size + '.png'; return size === 180 ? 'apple-touch-icon.png' : size >= 192 ? 'android-chrome-' + size + 'x' + size + '.png' : 'favicon-' + size + 'x' + size + '.png'; }
   /** draw the icon on a square canvas context of side n */
-  function draw(ctx, n, o, img) {
+  function draw(ctx, n, o, img, kind) {
     ctx.clearRect(0, 0, n, n); ctx.save();
-    var r = o.shape === 'circle' ? n / 2 : o.shape === 'rounded' ? n * 0.22 : 0;
+    var mask = kind === 'maskable', r = mask ? 0 : o.shape === 'circle' ? n / 2 : o.shape === 'rounded' ? n * 0.22 : 0;
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(0, 0, n, n, r); else ctx.rect(0, 0, n, n);
-    if (o.bg !== 'transparent') { ctx.fillStyle = o.bg; ctx.fill(); }
+    var bg = o.bg === 'transparent' && mask ? '#ffffff' : o.bg;
+    if (bg !== 'transparent') { if (o.bg2 && ctx.createLinearGradient) { var g = ctx.createLinearGradient(0, 0, n, n); g.addColorStop(0, bg); g.addColorStop(1, o.bg2); ctx.fillStyle = g; } else ctx.fillStyle = bg; ctx.fill(); }
     ctx.clip();
+    if (o.ring && !mask) { ctx.lineWidth = n * 0.06; ctx.strokeStyle = o.ring; ctx.beginPath(); var q = n * 0.03; if (ctx.roundRect) ctx.roundRect(q, q, n - 2 * q, n - 2 * q, Math.max(0, r - q)); else ctx.rect(q, q, n - 2 * q, n - 2 * q); ctx.stroke(); }
+    if (mask) { var z = safeZone(n); ctx.translate(z.offset, z.offset); n = z.size; }
     if (img) { var s = n * (o.scale || 1), ratio = img.width / img.height || 1, w = ratio >= 1 ? s : s * ratio, h = ratio >= 1 ? s / ratio : s; ctx.drawImage(img, (n - w) / 2, (n - h) / 2, w, h); }
     else { ctx.fillStyle = o.fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = (o.bold === false ? '400 ' : '700 ') + Math.round(n * 0.62 * (o.scale || 1)) + 'px system-ui, "Segoe UI", Roboto, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji", Arial, sans-serif'; ctx.fillText(o.text || '', n / 2, n / 2 + n * 0.04); }
     ctx.restore();
   }
-  return { SIZES: SIZES, ico: ico, zip: zip, crc32: crc32, svg: svg, manifest: manifest, html: html, fileName: fileName, draw: draw };
+  /** Android crops maskable icons to a circle: keep the art inside the middle 80%. */
+  function safeZone(n) { var size = Math.round(n * 0.8); return { size: size, offset: Math.round((n - size) / 2) }; }
+  var PALETTES = [
+    { name: 'Night blue', bg: '#0b1f33', fg: '#74d3f4' }, { name: 'Sky', bg: '#1e9fe6', bg2: '#0b5fa5', fg: '#ffffff' }, { name: 'Desert', bg: '#e9c46a', bg2: '#f4a261', fg: '#264653' },
+    { name: 'Palm', bg: '#2a9d8f', fg: '#ffffff' }, { name: 'Rose', bg: '#e63946', bg2: '#9d0208', fg: '#ffffff' }, { name: 'Paper', bg: '#ffffff', fg: '#111111', ring: '#111111' }
+  ];
+  return { safeZone: safeZone, PALETTES: PALETTES, SIZES: SIZES, ico: ico, zip: zip, crc32: crc32, svg: svg, manifest: manifest, html: html, fileName: fileName, draw: draw };
 });

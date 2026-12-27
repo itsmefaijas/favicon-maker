@@ -34,3 +34,28 @@ test('svg, manifest, html', () => {
   assert.match(F.html(true, '#000'), /favicon.svg/);
   assert.equal(F.fileName(180), 'apple-touch-icon.png'); assert.equal(F.fileName(512), 'android-chrome-512x512.png');
 });
+
+test('gradient, ring and dark-mode SVG', () => {
+  const s = F.svg({ text: 'F', bg: '#000000', bg2: '#ffffff', fg: '#fff', shape: 'rounded', ring: '#ff0000', darkBg: '#111111', darkFg: '#eeeeee' });
+  assert.match(s, /<linearGradient id="g"/); assert.match(s, /fill="url\(#g\)"/);
+  assert.match(s, /stroke="#ff0000"/);
+  assert.match(s, /@media \(prefers-color-scheme: dark\)\{\.b\{fill:#111111\}\.t\{fill:#eeeeee\}\}/);
+  assert.doesNotMatch(F.svg({ text: 'x', bg: '#000' }), /<style>|<defs>/);
+});
+
+test('maskable icon, safe zone and palettes', () => {
+  const m = JSON.parse(F.manifest('A', 'A', '#000', '#fff', true));
+  assert.deepEqual(m.icons.map(i => i.purpose || ''), ['', '', 'maskable']); assert.equal(m.start_url, '/');
+  assert.equal(JSON.parse(F.manifest('A', 'A', '#000', '#fff')).icons.length, 2);
+  assert.equal(F.fileName(512, 'maskable'), 'maskable-512x512.png');
+  assert.deepEqual(F.safeZone(512), { size: 410, offset: 51 });
+  assert.ok(F.PALETTES.length >= 5 && F.PALETTES.every(p => /^#[0-9a-f]{6}$/.test(p.bg)));
+});
+
+test('draw handles every option without errors', () => {
+  const calls = []; const ctx = new Proxy({ createLinearGradient: () => ({ addColorStop() {} }) }, { get: (o, k) => k in o ? o[k] : (...a) => calls.push([k, ...a]), set: (o, k, v) => { o[k] = v; return true; } });
+  F.draw(ctx, 512, { text: 'A', bg: '#000', bg2: '#fff', fg: '#fff', shape: 'circle', ring: '#f00' }, null);
+  F.draw(ctx, 512, { text: 'A', bg: 'transparent', fg: '#000', shape: 'rounded' }, null, 'maskable');
+  assert.ok(calls.some(c => c[0] === 'translate' && c[1] === 51));
+  assert.ok(calls.some(c => c[0] === 'stroke'));
+});
