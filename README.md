@@ -32,4 +32,4 @@ Open `index.html`. Tests: `node --test` (Python checks run if `python3`/Pillow a
 
 ## License
 
-MIT © Faijas Thacharakkal
+MIT © Faijas · AutoTechServe
